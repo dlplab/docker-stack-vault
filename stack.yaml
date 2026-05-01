@@ -14,10 +14,22 @@ volumes:
   vault_snapshots:
 
 services:
+  vault-init:
+    image: hashicorp/vault:${VAULT_VERSION}
+    container_name: vault-init
+    user: root
+    volumes:
+      - vault_data:/vault/data
+      - vault_snapshots:/vault/snapshots
+    entrypoint: ["sh", "-c", "chown -R vault:vault /vault/data /vault/snapshots"]
+
   vault:
     image: hashicorp/vault:${VAULT_VERSION}
     container_name: vault-test
     restart: unless-stopped
+    depends_on:
+      vault-init:
+        condition: service_completed_successfully
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=frontend"
