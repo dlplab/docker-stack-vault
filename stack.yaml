@@ -12,6 +12,10 @@ volumes:
   vault_data:
   vault_snapshots:
 
+networks:
+  frontend:
+    external: true
+
 services:
   vault-init:
     image: hashicorp/vault:${VAULT_VERSION}
@@ -47,6 +51,8 @@ services:
     volumes:
       - vault_data:/vault/data
       - vault_snapshots:/vault/snapshots
+    networks:
+      - frontend
     cap_add:
       - IPC_LOCK
     command: server
