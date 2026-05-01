@@ -18,8 +18,15 @@ services:
     image: hashicorp/vault:${VAULT_VERSION}
     container_name: vault-test
     restart: unless-stopped
-    ports:
-      - "${HOST_PORT:-8200}:8200"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=frontend"
+      - "traefik.http.routers.vault-https.tls=true"
+      - "traefik.http.routers.vault-https.tls.certresolver=route53"
+      - "traefik.http.routers.vault-https.rule=Host(`${FQDN}`)"
+      - "traefik.http.routers.vault-https.entrypoints=websecure"
+      - "traefik.http.routers.vault-https.service=vault-svc"
+      - "traefik.http.services.vault-svc.loadbalancer.server.port=8200"
     environment:
       - VAULT_LOCAL_CONFIG
       - VAULT_ADDR=http://0.0.0.0:8200
