@@ -1,10 +1,9 @@
-# Vault testing stack for snapshot restore
+# Vault testing stack for snapshot restore (AWS KMS auto-unseal)
 # Workflow:
-#   1. docker compose --env-file ../../stack-env/vault/vault.env up -d
-#   2. vault operator init        -> save unseal keys + root token
-#   3. vault operator unseal      -> unseal (x3) with init keys
-#   4. vault operator raft snapshot restore /vault/snapshots/<file>
-#   5. vault operator unseal      -> unseal again with PRODUCTION unseal keys
+#   1. docker compose --env-file ../../stack-env/stacks/vault.env up -d
+#   2. vault operator init        -> save recovery keys + root token (KMS auto-unseals)
+#   3. vault operator raft snapshot restore /vault/snapshots/<file>
+#   4. Vault restarts and auto-unseals via KMS — no manual unseal needed
 #
 # IMPORTANT: snapshot version must match the Vault server version.
 #            Set VAULT_VERSION in vault.env to match your production version.
@@ -42,6 +41,9 @@ services:
     environment:
       - VAULT_LOCAL_CONFIG
       - VAULT_ADDR=http://0.0.0.0:8200
+      - AWS_REGION=${AWS_REGION}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
     volumes:
       - vault_data:/vault/data
       - vault_snapshots:/vault/snapshots
