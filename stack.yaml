@@ -1,0 +1,37 @@
+# Vault testing stack for snapshot restore
+# Workflow:
+#   1. docker compose --env-file ../../stack-env/vault/vault.env up -d
+#   2. vault operator init        -> save unseal keys + root token
+#   3. vault operator unseal      -> unseal (x3) with init keys
+#   4. vault operator raft snapshot restore /vault/snapshots/<file>
+#   5. vault operator unseal      -> unseal again with PRODUCTION unseal keys
+#
+# IMPORTANT: snapshot version must match the Vault server version.
+#            Set VAULT_VERSION in vault.env to match your production version.
+---
+volumes:
+  vault_data:
+  vault_snapshots:
+
+services:
+  vault:
+    image: hashicorp/vault:${VAULT_VERSION}
+    container_name: vault-test
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8200}:8200"
+    environment:
+      - VAULT_LOCAL_CONFIG
+      - VAULT_ADDR=http://0.0.0.0:8200
+    volumes:
+      - vault_data:/vault/data
+      - vault_snapshots:/vault/snapshots
+    cap_add:
+      - IPC_LOCK
+    command: server
+    healthcheck:
+      test: ["CMD", "vault", "status", "-address=http://localhost:8200"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
