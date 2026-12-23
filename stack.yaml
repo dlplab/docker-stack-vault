@@ -1,12 +1,4 @@
-# Vault testing stack for snapshot restore (AWS KMS auto-unseal)
-# Workflow:
-#   1. docker compose --env-file ../../stack-env/stacks/vault.env up -d
-#   2. vault operator init        -> save recovery keys + root token (KMS auto-unseals)
-#   3. vault operator raft snapshot restore /vault/snapshots/<file>
-#   4. Vault restarts and auto-unseals via KMS — no manual unseal needed
-#
-# IMPORTANT: snapshot version must match the Vault server version.
-#            Set VAULT_VERSION in vault.env to match your production version.
+# Portainer stack vault: set VAULT_VERSION=2.2.2 for snapshot recovery only.
 ---
 volumes:
   vault_data:
@@ -18,7 +10,7 @@ networks:
 
 services:
   vault-init:
-    image: hashicorp/vault:${VAULT_VERSION}
+    image: hashicorp/vault:${VAULT_VERSION:?Set VAULT_VERSION explicitly}
     container_name: vault-init
     user: root
     volumes:
@@ -27,7 +19,7 @@ services:
     entrypoint: ["sh", "-c", "chown -R vault:vault /vault/data /vault/snapshots"]
 
   vault:
-    image: hashicorp/vault:${VAULT_VERSION}
+    image: hashicorp/vault:${VAULT_VERSION:?Set VAULT_VERSION explicitly}
     container_name: vault-test
     restart: unless-stopped
     depends_on:
@@ -37,14 +29,14 @@ services:
       - "traefik.enable=true"
       - "traefik.docker.network=frontend"
       - "traefik.http.routers.vault-https.tls=true"
-      - "traefik.http.routers.vault-https.tls.certresolver=route53"
-      - "traefik.http.routers.vault-https.rule=Host(`${FQDN}`)"
+      - "traefik.http.routers.vault-https.tls.certresolver=cloudflare"
+      - "traefik.http.routers.vault-https.rule=Host(`${FQDN:?Set FQDN}`)"
       - "traefik.http.routers.vault-https.entrypoints=websecure"
       - "traefik.http.routers.vault-https.service=vault-svc"
       - "traefik.http.services.vault-svc.loadbalancer.server.port=8200"
     environment:
-      - VAULT_LOCAL_CONFIG
-      - VAULT_ADDR=http://0.0.0.0:8200
+      - VAULT_LOCAL_CONFIG=${VAULT_LOCAL_CONFIG:?Set Vault JSON configuration}
+      - VAULT_ADDR=http://127.0.0.1:8200
       - AWS_REGION=${AWS_REGION}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
